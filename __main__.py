@@ -90,12 +90,33 @@ def get_serial(serial=None):
     print("Using robot serial number: {}".format(colored(serial, "cyan")))
     return serial
 
+def get_name_and_ip(robot_name=None, ip=None):
+    if not robot_name:
+        robot_name = os.environ.get('VECTOR_ROBOT_NAME')
+        if not robot_name:
+            print("\n\nFind your robot name (ex. Vector-A1B2) by placing Vector on the charger and double-clicking Vector's backpack button.")
+            robot_name = input("Enter robot name: ")
+        else:
+            print("Found robot name in environment variable '{}'".format(colored("VECTOR_ROBOT_NAME", "green")))
+    robot_name = standardize_name(robot_name)
+    print("Using robot name: {}".format(colored(robot_name, "cyan")))
+    if not ip:
+        ip = os.environ.get('ANKI_ROBOT_HOST')
+        if not ip:
+            print("\n\nFind your robot ip address (ex. 192.168.42.42) by placing Vector on the charger, double-clicking Vector's backpack button,\n"
+                  "then raising and lowering his arms. If you see {} on his face, reconnect Vector to your WiFi using the Vector Companion App.".format(colored("XX.XX.XX.XX", "red")))
+            ip = input("Enter robot ip: ")
+        else:
+            print("Found robot ip address in environment variable '{}'".format(colored("ANKI_ROBOT_HOST", "green")))
+    print("Using IP: {}".format(colored(ip, "cyan")))
+    return robot_name, ip
 
-def get_cert(serial=None):
+
+def get_cert(robot_name, serial=None):
     serial = get_serial(serial)
     print("\nDownloading Vector certificate from Anki...", end="")
     sys.stdout.flush()
-    r = requests.get('https://anki2.ca:7070/v1/session_cert/Vector-{}(robot_name).format_{}'.format(serial))
+    r = requests.get('https://anki2.ca:7070/v1/session_cert/{}_{}'.format(robot_name, serial))
     if r.status_code != 200:
         print(colored(" ERROR", "red"))
         sys.exit(r.content)
@@ -156,8 +177,6 @@ def get_session_token(api, username=None):
     if r.status_code != 200:
         print(colored(" ERROR", "red"))
         sys.exit(r.content)
-    
-    print(f"DEBUG: Server sent back: {r.text}")
     print(colored(" DONE\n", "green"))
     return json.loads(r.content)
 
@@ -175,27 +194,6 @@ def standardize_name(robot_name):
     print(colored(" ERROR", "red"))
     sys.exit("Invalid robot name. Please match the format exactly. Example: Vector-A1B2")
 
-
-def get_name_and_ip(robot_name=None, ip=None):
-    if not robot_name:
-        robot_name = os.environ.get('VECTOR_ROBOT_NAME')
-        if not robot_name:
-            print("\n\nFind your robot name (ex. Vector-A1B2) by placing Vector on the charger and double-clicking Vector's backpack button.")
-            robot_name = input("Enter robot name: ")
-        else:
-            print("Found robot name in environment variable '{}'".format(colored("VECTOR_ROBOT_NAME", "green")))
-    robot_name = standardize_name(robot_name)
-    print("Using robot name: {}".format(colored(robot_name, "cyan")))
-    if not ip:
-        ip = os.environ.get('ANKI_ROBOT_HOST')
-        if not ip:
-            print("\n\nFind your robot ip address (ex. 192.168.42.42) by placing Vector on the charger, double-clicking Vector's backpack button,\n"
-                  "then raising and lowering his arms. If you see {} on his face, reconnect Vector to your WiFi using the Vector Companion App.".format(colored("XX.XX.XX.XX", "red")))
-            ip = input("Enter robot ip: ")
-        else:
-            print("Found robot ip address in environment variable '{}'".format(colored("ANKI_ROBOT_HOST", "green")))
-    print("Using IP: {}".format(colored(ip, "cyan")))
-    return robot_name, ip
 
 
 def save_cert(cert, name, serial, anki_dir):
@@ -298,7 +296,7 @@ def main(api):
         sys.exit("Stopping...")
 
     name, ip = get_name_and_ip(args.name, args.ip)
-    cert, serial = get_cert(args.serial)
+    cert, serial = get_cert(name, args.serial)
 
     home = Path.home()
     anki_dir = home / ".anki_vector"
